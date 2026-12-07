@@ -35,6 +35,18 @@
     $('castBadge').className = 'badge' + (state === 'live' ? ' live' : '');
   }
 
+  async function assertRemoteTarget(value) {
+    let text = value.trim();
+    if (!text) throw new Error('请输入目标电脑的 IP 或投屏地址');
+    if (!/^[a-z]+:\/\//i.test(text)) text = 'http://' + text;
+    const hostname = new URL(text).hostname.toLowerCase();
+    const state = await invoke('get_status');
+    const local = [hostname, '127.0.0.1', 'localhost', '::1', ...(state.addresses || [])];
+    if (local.some((ip) => String(ip).toLowerCase() === hostname)) {
+      throw new Error('不能投屏到当前电脑，请选择另一台设备');
+    }
+  }
+
   function normalizeTarget(value) {
     let text = value.trim();
     if (!text) throw new Error('请输入目标电脑的 IP 或投屏地址');
@@ -137,6 +149,7 @@
     startBtn.disabled = true;
     notice('正在连接目标电脑…');
     try {
+      await assertRemoteTarget(input.value);
       const url = normalizeTarget(input.value);
       localStorage.setItem('maoshare.castTarget', input.value.trim());
       await connect(url);

@@ -9,6 +9,16 @@ use tokio::task::AbortHandle;
 pub const DISCOVERY_PORT: u16 = 17894;
 const MAGIC: &str = "MAOSHARE_DISCOVER_V1";
 
+/// 判断地址是否属于本机，避免扫描到自己的 MaoShare。
+pub fn is_local_ip(ip: &str) -> bool {
+    if ip == "127.0.0.1" || ip == "localhost" || ip == "::1" {
+        return true;
+    }
+    local_ip_address::list_afinet_netifas()
+        .map(|items| items.into_iter().any(|(_, addr)| addr.to_string() == ip))
+        .unwrap_or(false)
+}
+
 pub async fn start(name: String, ip: String) -> Result<AbortHandle, String> {
     let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, DISCOVERY_PORT))
         .await
@@ -59,6 +69,9 @@ pub async fn scan() -> Vec<serde_json::Value> {
                 }
                 if let Some(ip) = from.ip().to_string().strip_prefix("::ffff:") {
                     item["ip"] = serde_json::Value::String(ip.to_string());
+                }
+                if item.get("ip").and_then(|v| v.as_str()).map(is_local_ip).unwrap_or(false) {
+                    continue;
                 }
                 if !found.iter().any(|v| v.get("ip") == item.get("ip")) {
                     found.push(item);

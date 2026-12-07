@@ -64,6 +64,11 @@ pub async fn scan() -> Vec<Value> {
         }
     }
     for location in locations {
+        if let Ok(url) = reqwest::Url::parse(&location) {
+            if url.host_str().map(crate::discover::is_local_ip).unwrap_or(false) {
+                continue;
+            }
+        }
         if let Some(info) = renderer_info(&location).await {
             if !devices.iter().any(|item| item["location"] == info["location"]) { devices.push(info); }
         }
