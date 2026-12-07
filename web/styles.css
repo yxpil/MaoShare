@@ -155,7 +155,9 @@ h2, h3, p { margin: 0; }
 .switch.on { background: var(--accent); }
 .switch.on span { transform: translateX(15px); }
 select { width: 100%; border: 1px solid var(--line); background: var(--surface2); border-radius: 10px; padding: 7px 9px; font-size: 11px; outline: none; }
-.set-group select, .set-group .segment { background: var(--surface); }
+.set-group select, .set-group input, .set-group .segment { background: var(--surface); }
+.set-group input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; font-size: 11px; color: var(--text); outline: none; }
+.set-group input:focus { border-color: var(--accent); }
 .segment { display: flex; gap: 3px; background: var(--surface2); border-radius: var(--radius-pill); padding: 3px; }
 .segment button { flex: 1; border: 0; background: transparent; color: var(--muted); border-radius: var(--radius-pill); padding: 6px 4px; font-size: 11px; }
 .segment button.active { background: var(--accent); color: var(--accent-fg); }

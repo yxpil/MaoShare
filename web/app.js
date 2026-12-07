@@ -10,7 +10,7 @@
     deviceList: $('deviceList'), deviceCount: $('deviceCount'),
     statusDot: $('statusDot'), statusText: $('statusText'), footerPorts: $('footerPorts'),
     serviceSwitch: $('serviceSwitch'), audioSwitch: $('audioSwitch'), fullscreenSwitch: $('fullscreenSwitch'),
-    addressSelect: $('addressSelect'), themeSeg: $('themeSeg'), themeBtn: $('themeBtn'),
+    addressSelect: $('addressSelect'), deviceName: $('deviceName'), themeSeg: $('themeSeg'), themeBtn: $('themeBtn'),
   };
 
   let status = null;
@@ -291,6 +291,21 @@
     autoFullscreen = !autoFullscreen;
     els.fullscreenSwitch.classList.toggle('on', autoFullscreen);
     localStorage.setItem('maoshare.autoFullscreen', autoFullscreen ? '1' : '0');
+  });
+  const savedName = localStorage.getItem('maoshare.deviceName');
+  if (savedName) {
+    els.deviceName.value = savedName;
+    invoke('set_device_name', { name: savedName }).catch(() => {});
+  }
+  els.deviceName.addEventListener('change', async () => {
+    try {
+      const name = await invoke('set_device_name', { name: els.deviceName.value });
+      els.deviceName.value = name;
+      localStorage.setItem('maoshare.deviceName', name);
+      setStatus('设备名称已保存', 'on');
+    } catch (e) {
+      setStatus('设备名称保存失败：' + e, 'err');
+    }
   });
   els.addressSelect.addEventListener('change', async () => {
     try {

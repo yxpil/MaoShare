@@ -2,6 +2,7 @@
 
 use serde_json::json;
 use std::net::Ipv4Addr;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::net::UdpSocket;
 use tokio::task::AbortHandle;
@@ -19,7 +20,7 @@ pub fn is_local_ip(ip: &str) -> bool {
         .unwrap_or(false)
 }
 
-pub async fn start(name: String, ip: String) -> Result<AbortHandle, String> {
+pub async fn start(name: Arc<Mutex<String>>, ip: String) -> Result<AbortHandle, String> {
     let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, DISCOVERY_PORT))
         .await
         .map_err(|e| format!("设备发现端口绑定失败: {e}"))?;
@@ -32,9 +33,10 @@ pub async fn start(name: String, ip: String) -> Result<AbortHandle, String> {
                 if !text.trim().eq_ignore_ascii_case(MAGIC) {
                     continue;
                 }
+                let device_name = name.lock().unwrap().clone();
                 let reply = json!({
                     "id": "maoshare",
-                    "name": name,
+                    "name": device_name,
                     "ip": ip,
                     "port": 17893
                 }).to_string();

@@ -2,7 +2,7 @@
 
 use crate::upnp::{self, UpnpState};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Query, State};
+use axum::extract::{ConnectInfo, Query, State};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -42,6 +42,7 @@ pub struct ServerState {
     clients: Arc<Mutex<HashMap<String, Client>>>,
     active_sender: Arc<Mutex<Option<String>>>,
     lan_url: Arc<Mutex<Option<String>>>,
+    device_name: Arc<Mutex<String>>,
 }
 
 impl ServerState {
@@ -123,10 +124,15 @@ impl RunningServer {
     pub fn set_lan_url(&self, url: String) {
         *self.state.lan_url.lock().unwrap() = Some(url);
     }
+
+    pub fn set_device_name(&self, name: String) {
+        *self.state.device_name.lock().unwrap() = name;
+    }
 }
 
-pub async fn start(config: ServerConfig, upnp_state: UpnpState) -> Result<RunningServer, String> {
-    let state = ServerState::default();
+pub async fn start(config: ServerConfig, upnp_state: UpnpState, device_name: Arc<Mutex<String>>) -> Result<RunningServer, String> {
+    let mut state = ServerState::default();
+    state.device_name = device_name;
     let selected_ip = config
         .addresses
         .first()
@@ -199,12 +205,12 @@ pub async fn start(config: ServerConfig, upnp_state: UpnpState) -> Result<Runnin
     let desktop_signal_handle: axum_server::Handle<SocketAddr> = axum_server::Handle::new();
     let desktop_spawn_handle = desktop_signal_handle.clone();
     let desktop_signal_app = Router::new()
-        .route("/signal", get(ws_handler))
+        .route("/signal", get(desktop_ws_handler))
         .with_state(state.clone());
     tokio::spawn(async move {
         if let Err(e) = axum_server::bind(desktop_signal_addr)
             .handle(desktop_spawn_handle)
-            .serve(desktop_signal_app.into_make_service())
+            .serve(desktop_signal_app.into_make_service_with_connect_info::<SocketAddr>())
             .await
         {
             eprintln!("[maoshare] 桌面发送信令异常: {e}");
@@ -218,8 +224,7 @@ pub async fn start(config: ServerConfig, upnp_state: UpnpState) -> Result<Runnin
         }
     };
 
-    let hostname = std::env::var("HOSTNAME").unwrap_or_else(|_| "MaoShare 电脑".to_string());
-    let discovery_abort = match crate::discover::start(hostname, selected_ip).await {
+    let discovery_abort = match crate::discover::start(state.device_name.clone(), selected_ip).await {
         Ok(handle) => Some(handle),
         Err(e) => {
             eprintln!("[maoshare] 设备发现启动失败: {e}");
@@ -257,6 +262,24 @@ async fn make_tls_config(addresses: &[String]) -> Result<RustlsConfig, String> {
     RustlsConfig::from_der(vec![cert.der().as_ref().to_vec()], key.serialize_der())
         .await
         .map_err(|e| format!("TLS 配置失败: {e}"))
+}
+
+async fn desktop_ws_handler(
+    ws: WebSocketUpgrade,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Query(query): Query<WsQuery>,
+    State(state): State<ServerState>,
+) -> Response {
+    ws.on_upgrade(move |mut socket| async move {
+        if query.role.as_deref().unwrap_or("sender") == "sender"
+            && crate::discover::is_local_ip(&peer.ip().to_string())
+        {
+            let message = json!({"type": "reject", "reason": "不能投屏到当前电脑，请选择另一台设备"});
+            let _ = socket.send(Message::Text(message.to_string().into())).await;
+            return;
+        }
+        socket_loop(socket, state, query).await;
+    })
 }
 
 async fn ws_handler(

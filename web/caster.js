@@ -103,7 +103,7 @@
           if (pc.remoteDescription) pc.addIceCandidate(msg.candidate).catch(() => {});
           else pendingIce.push(msg.candidate);
         } else if (msg.type === 'bye' || msg.type === 'reject') {
-          notice('目标电脑已停止接收');
+          notice(msg.reason || '目标电脑已停止接收');
           stop();
         }
       };

@@ -19,6 +19,7 @@ struct AppState {
     config: Arc<Mutex<ServerConfig>>,
     error: Arc<Mutex<Option<String>>>,
     upnp: upnp::UpnpState,
+    device_name: Arc<Mutex<String>>,
 }
 
 #[derive(Clone, Serialize)]
@@ -113,6 +114,19 @@ fn get_addresses() -> Vec<String> {
 }
 
 #[tauri::command]
+fn set_device_name(name: String, state: State<'_, AppState>) -> Result<String, String> {
+    let name = name.trim().chars().take(40).collect::<String>();
+    if name.is_empty() {
+        return Err("设备名称不能为空".to_string());
+    }
+    *state.device_name.lock().unwrap() = name.clone();
+    if let Some(server) = state.server.lock().unwrap().as_ref() {
+        server.set_device_name(name.clone());
+    }
+    Ok(name)
+}
+
+#[tauri::command]
 fn get_dlna_command(state: State<'_, AppState>) -> serde_json::Value {
     upnp::json_of(&state.upnp.command())
 }
@@ -152,7 +166,7 @@ async fn start_server(
         addresses,
     };
     *state.config.lock().unwrap() = config.clone();
-    match server::start(config, state.upnp.clone()).await {
+    match server::start(config, state.upnp.clone(), state.device_name.clone()).await {
         Ok(handle) => {
             *state.server.lock().unwrap() = Some(handle);
             *state.error.lock().unwrap() = None;
@@ -198,6 +212,8 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             let state = AppState::default();
+            *state.device_name.lock().unwrap() = std::env::var("HOSTNAME")
+                .unwrap_or_else(|_| "MaoShare 电脑".to_string());
             *state.config.lock().unwrap() = ServerConfig {
                 local_port: DEFAULT_LOCAL_PORT,
                 lan_port: DEFAULT_LAN_PORT,
@@ -208,7 +224,7 @@ pub fn run() {
             // 应用启动即开启服务，窗口打开时可直接连接信令
             tauri::async_runtime::spawn(async move {
                 let config = state.config.lock().unwrap().clone();
-                match server::start(config, state.upnp.clone()).await {
+                match server::start(config, state.upnp.clone(), state.device_name.clone()).await {
                     Ok(handle) => {
                         *state.server.lock().unwrap() = Some(handle);
                     }
@@ -226,6 +242,7 @@ pub fn run() {
             scan_dlna_renderers,
             cast_to_dlna,
             get_addresses,
+            set_device_name,
             get_qr_svg,
             get_dlna_command,
             get_dlna_diagnostics,
