@@ -253,19 +253,22 @@
   $('castDevices').addEventListener('change', (e) => { input.value = e.target.value; });
 
   const dlnaDevices = {};
-  $('dlnaScan').addEventListener('click', async () => {
+  let dlnaScanning = false;
+  async function scanDlnaDevices() {
+    if (dlnaScanning) return;
+    dlnaScanning = true;
     const button = $('dlnaScan');
     const select = $('dlnaDevices');
     button.disabled = true;
     button.textContent = '扫描中…';
-    $('dlnaNotice').textContent = '正在通过 SSDP 扫描 DLNA 接收设备…';
+    $('dlnaNotice').textContent = '正在通过所有局域网网卡扫描 DLNA 设备，约需 4 秒…';
     try {
       const devices = await invoke('scan_dlna_renderers');
       select.innerHTML = '';
       Object.keys(dlnaDevices).forEach((key) => delete dlnaDevices[key]);
       if (!devices.length) {
         select.add(new Option('没有发现 DLNA 设备', ''));
-        $('dlnaNotice').textContent = '没有发现设备，请确认机顶盒/电视已开启 DLNA 并在同一局域网';
+        $('dlnaNotice').textContent = '未发现设备。请确认机顶盒/电视已开启 DLNA、与电脑同一局域网，且路由器未开启 AP 隔离；也可稍后重新扫描。';
         return;
       }
       devices.forEach((device, index) => {
@@ -278,8 +281,15 @@
     } catch (e) {
       $('dlnaNotice').textContent = '扫描失败：' + (e.message || e);
     } finally {
+      dlnaScanning = false;
       button.disabled = false;
       button.textContent = '重新扫描';
+    }
+  }
+  $('dlnaScan').addEventListener('click', scanDlnaDevices);
+  document.querySelector('.mode-nav').addEventListener('click', (event) => {
+    if (event.target.closest('[data-mode="cast"]') && !Object.keys(dlnaDevices).length) {
+      setTimeout(scanDlnaDevices, 150);
     }
   });
   $('dlnaCast').addEventListener('click', async () => {

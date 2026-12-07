@@ -1,11 +1,31 @@
 //! DLNA 控制端：发现并控制其他 MediaRenderer（机顶盒、电视等）。
 
+use futures::{stream, StreamExt};
 use serde_json::{json, Value};
+use std::collections::HashSet;
+use std::net::{Ipv4Addr, SocketAddrV4};
 use std::time::Duration;
 use tokio::net::UdpSocket;
 
 const SSDP: &str = "239.255.255.250:1900";
+const BROADCAST: &str = "255.255.255.255:1900";
 const AVTRANSPORT: &str = "urn:schemas-upnp-org:service:AVTransport:1";
+
+fn local_ipv4_addresses() -> Vec<Ipv4Addr> {
+    let mut addresses: Vec<_> = if_addrs::get_if_addrs().ok().unwrap_or_default()
+        .into_iter().filter_map(|interface| match interface.ip() {
+            std::net::IpAddr::V4(ip) if !ip.is_loopback() && !ip.is_unspecified() => Some(ip),
+            _ => None,
+        }).collect();
+    if addresses.is_empty() {
+        if let Ok(ip) = local_ip_address::local_ip() {
+            if let std::net::IpAddr::V4(ip) = ip { addresses.push(ip); }
+        }
+    }
+    addresses.sort();
+    addresses.dedup();
+    addresses
+}
 
 fn xml_escape(value: &str) -> String {
     value.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
@@ -26,8 +46,16 @@ fn xml_unescape(value: &str) -> String {
 }
 
 async fn renderer_info(location: &str) -> Option<Value> {
-    let response = reqwest::Client::builder().timeout(Duration::from_secs(3)).build().ok()?
-        .get(location).send().await.ok()?;
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(5))
+        .user_agent("MaoShare/0.1 DLNA").build().ok()?;
+    // 部分电视首次描述文档请求会超时，快速重试一次可明显减少漏设备。
+    let response = match client.get(location).send().await {
+        Ok(response) if response.status().is_success() => response,
+        _ => {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            client.get(location).send().await.ok()?.error_for_status().ok()?
+        }
+    };
     let xml = response.text().await.ok()?;
     let name = tag(&xml, "friendlyName").unwrap_or_else(|| "DLNA 接收设备".to_string());
     let udn = tag(&xml, "UDN").unwrap_or_default();
@@ -43,37 +71,84 @@ async fn renderer_info(location: &str) -> Option<Value> {
     Some(json!({"name": name, "udn": udn, "location": location, "control": control}))
 }
 
-pub async fn scan() -> Vec<Value> {
-    let mut devices = Vec::new();
-    let socket = match UdpSocket::bind("0.0.0.0:0").await { Ok(s) => s, Err(_) => return devices };
-    let request = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n";
-    if socket.send_to(request.as_bytes(), SSDP).await.is_err() { return devices; }
-    let deadline = tokio::time::Instant::now() + Duration::from_millis(2500);
-    let mut locations = Vec::new();
+async fn scan_socket(address: Ipv4Addr) -> Vec<String> {
+    use socket2::{Domain, Protocol, Socket, Type};
+    let bind_address = SocketAddrV4::new(address, 0);
+    let std_socket = match Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP)) {
+        Ok(socket) => socket,
+        Err(_) => return Vec::new(),
+    };
+    if std_socket.set_reuse_address(true).is_err()
+        || std_socket.set_nonblocking(true).is_err()
+        || std_socket.bind(&bind_address.into()).is_err()
+        || std_socket.set_broadcast(true).is_err()
+        || std_socket.join_multicast_v4(&Ipv4Addr::new(239, 255, 255, 250), &address).is_err() {
+        return Vec::new();
+    }
+    let std_udp: std::net::UdpSocket = std_socket.into();
+    let socket = match UdpSocket::from_std(std_udp) { Ok(socket) => socket, Err(_) => return Vec::new() };
+    let requests = [
+        ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n", SSDP),
+        ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: upnp:rootdevice\r\n\r\n", SSDP),
+        ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n", BROADCAST),
+    ];
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(4);
+    let mut ticker = tokio::time::interval(Duration::from_millis(800));
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut locations = HashSet::new();
     let mut buf = [0u8; 8192];
-    while tokio::time::Instant::now() < deadline {
-        let recv = socket.recv_from(&mut buf).await;
-        let (len, _) = match recv { Ok(v) => v, Err(_) => break };
-        let text = String::from_utf8_lossy(&buf[..len]);
-        let location = text.lines().find_map(|line| {
-            let (key, value) = line.split_once(':')?;
-            if key.trim().eq_ignore_ascii_case("location") { Some(value.trim().to_string()) } else { None }
-        });
-        if let Some(location) = location {
-            if !locations.contains(&location) { locations.push(location); }
-        }
-    }
-    for location in locations {
-        if let Ok(url) = reqwest::Url::parse(&location) {
-            if url.host_str().map(crate::discover::is_local_ip).unwrap_or(false) {
-                continue;
+    loop {
+        tokio::select! {
+            _ = ticker.tick(), if tokio::time::Instant::now() < deadline => {
+                for (request, target) in requests {
+                    let _ = socket.send_to(request.as_bytes(), target).await;
+                }
             }
-        }
-        if let Some(info) = renderer_info(&location).await {
-            if !devices.iter().any(|item| item["location"] == info["location"]) { devices.push(info); }
+            result = socket.recv_from(&mut buf) => {
+                let (len, _) = match result { Ok(value) => value, Err(_) => continue };
+                let text = String::from_utf8_lossy(&buf[..len]);
+                for line in text.lines() {
+                    let (key, value) = match line.split_once(':') { Some(pair) => pair, None => continue };
+                    if key.trim().eq_ignore_ascii_case("location") {
+                        locations.insert(value.trim().to_string());
+                    }
+                }
+            }
+            _ = tokio::time::sleep_until(deadline) => break,
         }
     }
-    devices
+    locations.into_iter().collect()
+}
+
+pub async fn scan() -> Vec<Value> {
+    let local_addresses = local_ipv4_addresses();
+    let mut tasks = Vec::new();
+    for address in &local_addresses {
+        tasks.push(tokio::spawn(scan_socket(*address)));
+    }
+    // 默认套接字作为兜底，兼容无法枚举网卡的平台。
+    tasks.push(tokio::spawn(scan_socket(Ipv4Addr::UNSPECIFIED)));
+    let mut locations = HashSet::new();
+    for task in tasks {
+        if let Ok(mut found) = task.await { for location in found.drain(..) { locations.insert(location); } }
+    }
+    let local_set: HashSet<String> = local_addresses.iter().map(ToString::to_string).collect();
+    let locations: Vec<_> = locations.into_iter().filter(|location| {
+        reqwest::Url::parse(location).ok().and_then(|url| url.host_str().map(ToOwned::to_owned))
+            .map(|host| host != "127.0.0.1" && host != "localhost" && !local_set.contains(&host)).unwrap_or(false)
+    }).collect();
+    let devices: Vec<_> = stream::iter(locations).map(|location| async move {
+        renderer_info(&location).await
+    }).buffer_unordered(12).filter_map(|device| async move { device }).collect().await;
+    let mut unique = Vec::new();
+    let mut seen = HashSet::new();
+    for device in devices {
+        let identity = device["udn"].as_str().filter(|value| !value.is_empty()).map(ToOwned::to_owned)
+            .unwrap_or_else(|| device["location"].as_str().unwrap_or_default().to_string());
+        if seen.insert(identity) { unique.push(device); }
+    }
+    unique.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+    unique
 }
 
 async fn soap(control: &str, action: &str, body: String) -> Result<(), String> {
