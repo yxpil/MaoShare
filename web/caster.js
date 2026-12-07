@@ -239,6 +239,57 @@
   });
   $('castDevices').addEventListener('change', (e) => { input.value = e.target.value; });
 
+  const dlnaDevices = {};
+  $('dlnaScan').addEventListener('click', async () => {
+    const button = $('dlnaScan');
+    const select = $('dlnaDevices');
+    button.disabled = true;
+    button.textContent = '扫描中…';
+    $('dlnaNotice').textContent = '正在通过 SSDP 扫描 DLNA 接收设备…';
+    try {
+      const devices = await invoke('scan_dlna_renderers');
+      select.innerHTML = '';
+      Object.keys(dlnaDevices).forEach((key) => delete dlnaDevices[key]);
+      if (!devices.length) {
+        select.add(new Option('没有发现 DLNA 设备', ''));
+        $('dlnaNotice').textContent = '没有发现设备，请确认机顶盒/电视已开启 DLNA 并在同一局域网';
+        return;
+      }
+      devices.forEach((device, index) => {
+        const value = String(index);
+        dlnaDevices[value] = device;
+        select.add(new Option(`${device.name} · ${device.location.replace(/^https?:\/\//, '').split('/')[0]}`, value));
+      });
+      select.value = '0';
+      $('dlnaNotice').textContent = `发现 ${devices.length} 台 DLNA 设备`;
+    } catch (e) {
+      $('dlnaNotice').textContent = '扫描失败：' + (e.message || e);
+    } finally {
+      button.disabled = false;
+      button.textContent = '重新扫描';
+    }
+  });
+  $('dlnaCast').addEventListener('click', async () => {
+    const device = dlnaDevices[$('dlnaDevices').value];
+    if (!device) { $('dlnaNotice').textContent = '请先扫描并选择 DLNA 设备'; return; }
+    const mediaUrl = $('dlnaMediaUrl').value.trim();
+    if (!mediaUrl) { $('dlnaNotice').textContent = '请输入机顶盒可访问的视频地址'; return; }
+    $('dlnaCast').disabled = true;
+    $('dlnaNotice').textContent = '正在推送…';
+    try {
+      await invoke('cast_to_dlna', {
+        control: device.control,
+        mediaUrl,
+        title: 'MaoShare 视频',
+      });
+      $('dlnaNotice').textContent = '已发送播放指令，请在机顶盒上查看';
+    } catch (e) {
+      $('dlnaNotice').textContent = '推送失败：' + (e.message || e);
+    } finally {
+      $('dlnaCast').disabled = false;
+    }
+  });
+
   input.value = localStorage.getItem('maoshare.castTarget') || '';
   startBtn.addEventListener('click', start);
   stopBtn.addEventListener('click', stop);

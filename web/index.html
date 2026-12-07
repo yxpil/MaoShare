@@ -123,6 +123,18 @@
             <p class="hint small" id="castNotice">首次采集 macOS 会请求“屏幕录制”权限；Linux 需在图形会话中运行。</p>
           </section>
           <section class="card">
+            <div class="card-title"><h3>投到 DLNA 设备</h3><span class="tag">机顶盒 / 电视</span></div>
+            <div class="cast-form">
+              <label for="dlnaDevices">接收设备</label>
+              <div class="scan-row"><select id="dlnaDevices"><option value="">先扫描 DLNA 设备</option></select><button id="dlnaScan">扫描</button></div>
+              <label for="dlnaMediaUrl" style="margin-top:12px">视频地址</label>
+              <input id="dlnaMediaUrl" type="url" placeholder="http://example.com/video.mp4" />
+              <p class="hint small">向机顶盒推送 HTTP/HTTPS 视频地址，不是实时屏幕镜像。目标设备必须与电脑访问同一片源。</p>
+            </div>
+            <div class="cast-actions"><button class="primary" id="dlnaCast">推送到 DLNA 设备</button></div>
+            <p class="hint small" id="dlnaNotice">支持采用标准 UPnP MediaRenderer 的机顶盒、智能电视等设备。</p>
+          </section>
+          <section class="card">
             <div class="card-title"><h3>使用说明</h3></div>
             <div class="cast-help">
               <p><b>01</b><span>目标电脑打开 MaoShare，停留在接收投屏界面</span></p>

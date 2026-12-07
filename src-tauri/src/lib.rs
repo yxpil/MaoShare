@@ -1,5 +1,6 @@
 mod capture;
 mod discover;
+mod dlna_client;
 mod server;
 mod upnp;
 
@@ -94,6 +95,16 @@ async fn capture_screen_frame() -> Result<String, String> {
 #[tauri::command]
 async fn scan_maoshare_devices() -> Vec<serde_json::Value> {
     discover::scan().await
+}
+
+#[tauri::command]
+async fn scan_dlna_renderers() -> Vec<serde_json::Value> {
+    dlna_client::scan().await
+}
+
+#[tauri::command]
+async fn cast_to_dlna(control: String, media_url: String, title: String) -> Result<(), String> {
+    dlna_client::cast(control, media_url, title).await
 }
 
 #[tauri::command]
@@ -212,6 +223,8 @@ pub fn run() {
             get_status,
             capture_screen_frame,
             scan_maoshare_devices,
+            scan_dlna_renderers,
+            cast_to_dlna,
             get_addresses,
             get_qr_svg,
             get_dlna_command,
