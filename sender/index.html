@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5f5f5" />
+  <title>投屏到 MaoShare</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand"><span class="mark"></span><strong>MaoShare</strong></div>
+      <span class="pill status" id="statusPill"><i></i><span id="statusText">正在连接…</span></span>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>投屏到这台电脑</h1>
+        <p class="muted">选择要分享的内容，点击下方按钮即可开始</p>
+      </section>
+
+      <section class="card">
+        <div class="segment" id="sourceTabs" role="tablist">
+          <button class="seg active" data-source="screen" role="tab">屏幕</button>
+          <button class="seg" data-source="camera" role="tab">摄像头</button>
+          <button class="seg" data-source="file" role="tab">视频文件</button>
+        </div>
+
+        <div class="preview" id="previewBox">
+          <video id="preview" autoplay playsinline muted></video>
+          <div class="preview-empty" id="previewEmpty">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/>
+              <path d="M17 9.5a3.5 3.5 0 0 0-3.5-3.5"/><path d="M19.5 12a7 7 0 0 0-7-7"/>
+            </svg>
+            <span id="previewHint">准备分享屏幕</span>
+          </div>
+          <span class="live" id="liveTag" hidden>● 正在投屏</span>
+        </div>
+
+        <input type="file" id="fileInput" accept="video/*" hidden />
+
+        <div class="actions">
+          <button class="primary" id="startBtn">开始投屏</button>
+          <button class="ghost" id="stopBtn" hidden>停止投屏</button>
+        </div>
+        <p class="notice" id="notice" hidden></p>
+      </section>
+
+      <section class="tips">
+        <div class="tip"><b>01</b><span>确保手机与电脑在同一个局域网</span></div>
+        <div class="tip"><b>02</b><span>首次打开提示证书风险时，选择「继续访问」</span></div>
+        <div class="tip"><b>03</b><span>iPhone / 安卓浏览器不支持共享整个屏幕时，可用摄像头或视频文件</span></div>
+        <div class="tip"><b>04</b><span>iPhone 请保持此页面在前台，切到后台系统会暂停摄像头和投屏</span></div>
+      </section>
+    </main>
+
+    <footer class="foot">MaoShare · 本地网络直连，画面不经过服务器</footer>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

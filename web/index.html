@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MaoShare · 投屏接收端</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region>
+        <span class="mark"></span>
+        <strong data-tauri-drag-region>MaoShare</strong>
+        <span class="slash" data-tauri-drag-region>/</span>
+        <span class="crumb" data-tauri-drag-region>投屏接收端</span>
+      </div>
+      <div class="title-actions">
+        <div class="searchchip" id="urlChip"><span class="dot"></span><span id="chipUrl">正在启动服务…</span><button id="copyChip" title="复制地址">复制</button></div>
+        <button class="iconbtn" id="themeBtn" title="切换明暗">☾</button>
+        <div class="winbtns">
+          <button class="winbtn" id="winMin" title="最小化">−</button>
+          <button class="winbtn" id="winMax" title="最大化">□</button>
+          <button class="winbtn close" id="winClose" title="关闭">×</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <section class="stage-card">
+        <div class="card-head">
+          <div><h2>投屏画面</h2><p class="sub" id="stageSub">等待设备连接</p></div>
+          <span class="badge" id="stageBadge"><i></i><span id="stageBadgeText">待机中</span></span>
+        </div>
+        <div class="stage" id="stage">
+          <video id="screen" autoplay playsinline muted></video>
+          <div class="stage-empty" id="stageEmpty">
+            <div class="empty-icon">
+              <svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/>
+                <path d="M16 10.5a2.5 2.5 0 0 0-2.5-2.5"/><path d="M18.5 13a5 5 0 0 0-5-5"/>
+              </svg>
+            </div>
+            <div class="empty-title">等待投屏</div>
+            <div class="empty-desc">用手机或另一台设备扫描右侧二维码<br />即可把画面投到这里</div>
+          </div>
+          <div class="stage-tools" id="stageTools" hidden>
+            <button class="tool" id="toolFullscreen" title="全屏">⛶</button>
+            <button class="tool" id="toolPip" title="画中画">▣</button>
+            <button class="tool" id="toolMute" title="声音">♪</button>
+            <button class="tool danger" id="toolStop" title="断开">断开</button>
+          </div>
+        </div>
+        <div class="stage-foot">
+          <span id="sourceName">—</span>
+          <span id="resolution">—</span>
+        </div>
+      </section>
+
+      <aside class="side">
+        <section class="card connect">
+          <div class="card-title"><h3>扫码投屏</h3><span class="tag">局域网</span></div>
+          <div class="qrbox"><img id="qr" alt="投屏地址二维码" /></div>
+          <p class="hint">同一 Wi-Fi 下，用手机扫码或打开下面的地址</p>
+          <p class="hint small">也支持 Bilibili、爱奇艺等 App 的「投屏」按钮（DLNA）</p>
+          <div class="urlbox"><span id="lanUrl">服务启动中…</span><button id="copyUrl">复制</button></div>
+          <div class="hint small">首次访问提示证书风险时，选择「高级 → 继续访问」即可</div>
+        </section>
+
+        <section class="card devices">
+          <div class="card-title"><h3>设备</h3><span class="count" id="deviceCount">0</span></div>
+          <div class="device-list" id="deviceList"><div class="device-empty">暂无设备连接</div></div>
+        </section>
+
+        <section class="card settings">
+          <div class="card-title"><h3>设置</h3></div>
+          <div class="set-group">
+            <div class="row"><div><b>投屏服务</b><small>关闭后其他设备无法连接</small></div><button class="switch on" id="serviceSwitch" aria-label="投屏服务开关"><span></span></button></div>
+            <div class="row"><div><b>接收声音</b><small>同时播放投屏设备的音频</small></div><button class="switch" id="audioSwitch" aria-label="接收声音开关"><span></span></button></div>
+            <div class="row"><div><b>自动全屏</b><small>画面连接后自动进入全屏</small></div><button class="switch on" id="fullscreenSwitch" aria-label="自动全屏开关"><span></span></button></div>
+            <div class="row column"><div><b>本机地址</b><small>多网卡时可切换二维码指向的地址</small></div><select id="addressSelect"></select></div>
+            <div class="row column"><div><b>外观</b><small>明暗主题</small></div><div class="segment" id="themeSeg"><button data-theme="light">浅色</button><button data-theme="dark">深色</button><button data-theme="auto" class="active">跟随</button></div></div>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="statusbar">
+      <span class="status"><i id="statusDot"></i><span id="statusText">服务启动中…</span></span>
+      <span class="spacer"></span>
+      <span id="footerPorts">本地 17890 · 局域网 17891</span>
+      <span class="sep">·</span>
+      <span>MaoShare v0.1.0</span>
+    </footer>
+  </div>
+  <script src="/receiver.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
