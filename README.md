@@ -24,6 +24,18 @@ npm run tauri build    # 生成 macOS .app / .dmg
 
 开发时也可以直接把 `web/` 目录放进任意静态服务器预览界面，但信令和 WebRTC 需要桌面端服务运行。
 
+### 多平台安装包
+
+推送到 `main` 或在 GitHub Actions 页面手动运行 **Build desktop apps**，会构建以下平台：
+
+| 平台 | 架构 | 安装包 |
+|---|---|---|
+| macOS | Apple Silicon / Intel | `.app`、`.dmg` |
+| Windows | x64 | `.msi`、`.exe` |
+| Linux | x64 | `.deb`、`.AppImage` |
+
+构建产物位于对应工作流的 **Artifacts** 中。DLNA 的 HLS 转码需要目标系统自行安装 FFmpeg；未安装时仍可使用浏览器投屏及非 HLS 的 DLNA 片源。
+
 ## 使用
 
 1. 打开 MaoShare，右下角会显示局域网地址（例如 `https://192.168.1.8:17891`）
