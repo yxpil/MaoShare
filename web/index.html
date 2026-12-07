@@ -26,7 +26,13 @@
       </div>
     </header>
 
+    <nav class="mode-nav" aria-label="投屏模式">
+      <button class="active" data-mode="receive">接收投屏</button>
+      <button data-mode="cast">投到其他设备</button>
+    </nav>
+
     <main class="content">
+      <div class="receiver-layout" id="receiverMode">
       <section class="stage-card">
         <div class="card-head">
           <div><h2>投屏画面</h2><p class="sub" id="stageSub">等待设备连接</p></div>
@@ -83,6 +89,50 @@
           </div>
         </section>
       </aside>
+      </div>
+
+      <section class="caster-layout" id="castMode" hidden>
+        <div class="card caster-preview-card">
+          <div class="card-head">
+            <div><h2>电脑画面</h2><p class="sub" id="castSub">输入另一台 MaoShare 的地址后开始投屏</p></div>
+            <span class="badge" id="castBadge"><i></i><span id="castBadgeText">未连接</span></span>
+          </div>
+          <div class="caster-stage">
+            <canvas id="castCanvas" width="1280" height="720"></canvas>
+            <div class="stage-empty" id="castEmpty">
+              <div class="empty-icon">↗</div>
+              <div class="empty-title">把电脑画面投到另一台设备</div>
+              <div class="empty-desc">目标电脑需要打开 MaoShare 并保持接收端在线<br />投屏开始后可以最小化本窗口</div>
+            </div>
+          </div>
+          <div class="stage-foot"><span>主显示器</span><span id="castResolution">最高 1600px · 约 10 FPS</span></div>
+        </div>
+        <aside class="side">
+          <section class="card">
+            <div class="card-title"><h3>目标设备</h3><span class="tag">电脑 → 电脑</span></div>
+            <div class="cast-form">
+              <label for="targetAddress">目标 IP 或投屏地址</label>
+              <input id="targetAddress" type="text" placeholder="例如 192.168.1.20" autocomplete="off" spellcheck="false" />
+              <div class="scan-row"><button id="castScan">扫描局域网设备</button><select id="castDevices" hidden></select></div>
+              <p class="hint small">点击扫描可自动发现同一局域网内的 MaoShare；也可以手动输入地址。桌面间使用独立信令端口 17893，无需处理证书。</p>
+            </div>
+            <div class="cast-actions">
+              <button class="primary" id="castStart">连接并开始投屏</button>
+              <button id="castStop" hidden>停止投屏</button>
+            </div>
+            <p class="hint small" id="castNotice">首次采集 macOS 会请求“屏幕录制”权限；Linux 需在图形会话中运行。</p>
+          </section>
+          <section class="card">
+            <div class="card-title"><h3>使用说明</h3></div>
+            <div class="cast-help">
+              <p><b>01</b><span>目标电脑打开 MaoShare，停留在接收投屏界面</span></p>
+              <p><b>02</b><span>在本机输入目标电脑的局域网 IP 或地址</span></p>
+              <p><b>03</b><span>点击开始，目标电脑会自动全屏显示本机画面</span></p>
+            </div>
+            <p class="hint small">当前桌面发送端推送主显示器画面，不包含系统声音。</p>
+          </section>
+        </aside>
+      </section>
     </main>
 
     <footer class="statusbar">
@@ -94,6 +144,7 @@
     </footer>
   </div>
   <script src="/receiver.js"></script>
+  <script src="/caster.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

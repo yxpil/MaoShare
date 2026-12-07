@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSScreenCaptureUsageDescription</key>
+  <string>MaoShare 需要屏幕录制权限，才能把你的电脑画面投放到其他设备。</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>MaoShare 需要访问局域网，以发现并连接其他投屏设备。</string>
+</dict>
+</plist>

@@ -1,3 +1,5 @@
+mod capture;
+mod discover;
 mod server;
 mod upnp;
 
@@ -26,6 +28,7 @@ struct ServerStatus {
     lan_port: u16,
     url: String,
     dlna_port: u16,
+    desktop_signal_port: u16,
     addresses: Vec<String>,
     error: Option<String>,
 }
@@ -44,6 +47,7 @@ fn build_status(state: &AppState) -> ServerStatus {
         lan_port: config.lan_port,
         url: format!("https://{}:{}", address, config.lan_port),
         dlna_port: config.lan_port + 1,
+        desktop_signal_port: config.lan_port + 2,
         addresses: config.addresses.clone(),
         error: state.error.lock().unwrap().clone(),
     }
@@ -78,6 +82,18 @@ fn scan_addresses() -> Vec<String> {
 #[tauri::command]
 fn get_status(state: State<'_, AppState>) -> ServerStatus {
     build_status(&state)
+}
+
+#[tauri::command]
+async fn capture_screen_frame() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(capture::capture_primary_jpeg)
+        .await
+        .map_err(|e| format!("采集任务失败: {e}"))?
+}
+
+#[tauri::command]
+async fn scan_maoshare_devices() -> Vec<serde_json::Value> {
+    discover::scan().await
 }
 
 #[tauri::command]
@@ -194,6 +210,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_status,
+            capture_screen_frame,
+            scan_maoshare_devices,
             get_addresses,
             get_qr_svg,
             get_dlna_command,

@@ -75,7 +75,30 @@ h2, h3, p { margin: 0; }
 .winbtn.close:hover { background: #e5484d; color: #fff; }
 
 /* 内容区 */
+.mode-nav { display: flex; gap: 4px; padding: 10px 16px 0; }
+.mode-nav button { border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: var(--radius-pill); padding: 7px 15px; font-size: 11px; }
+.mode-nav button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .content { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 326px; gap: 16px; padding: 16px; overflow: auto; }
+.receiver-layout, .caster-layout { display: contents; }
+.caster-preview-card { display: flex; flex-direction: column; min-height: 0; }
+.caster-stage { flex: 1; min-height: 300px; border-radius: var(--radius-card); background: #0d0d0d; border: 1px solid var(--line); position: relative; overflow: hidden; box-shadow: var(--shadow); display: grid; place-items: center; }
+.caster-stage canvas { max-width: 100%; max-height: 100%; display: none; }
+.caster-stage.on canvas { display: block; }
+.caster-stage .stage-empty { position: absolute; inset: 0; }
+.cast-form label { display: block; font-size: 11px; color: var(--muted); margin: 4px 0 7px; }
+.cast-form input { width: 100%; border: 1px solid var(--line); border-radius: 14px; background: var(--surface2); padding: 10px 12px; outline: none; font-size: 12px; }
+.cast-form input:focus { border-color: var(--accent); }
+.scan-row { display: flex; gap: 8px; margin-top: 8px; }
+.scan-row button, .scan-row select { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface2); padding: 7px 9px; font-size: 10px; }
+.scan-row button { flex: none; }
+.scan-row select { flex: 1; }
+.cast-actions { display: flex; gap: 8px; margin-top: 14px; }
+.cast-actions button { flex: 1; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface2); padding: 9px 10px; font-size: 11px; }
+.cast-actions button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.cast-actions button:disabled { opacity: .45; cursor: default; }
+.cast-help { display: flex; flex-direction: column; gap: 11px; }
+.cast-help p { display: flex; align-items: flex-start; gap: 10px; color: var(--muted); font-size: 11px; line-height: 1.55; }
+.cast-help b { color: var(--text); font-size: 10px; background: var(--surface2); border-radius: 7px; padding: 2px 6px; }
 .stage-card { display: flex; flex-direction: column; min-height: 0; }
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 2px 4px 12px; }
 .card-head h2 { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }

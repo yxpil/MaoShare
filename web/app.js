@@ -79,7 +79,7 @@
     els.chipUrl.textContent = s.url;
     els.lanUrl.textContent = s.url;
     els.urlChip.classList.toggle('on', s.running);
-    els.footerPorts.textContent = `本地 ${s.localPort} · 局域网 ${s.lanPort} · DLNA ${s.dlnaPort}`;
+    els.footerPorts.textContent = `本地 ${s.localPort} · 局域网 ${s.lanPort} · DLNA ${s.dlnaPort} · 桌面发送 ${s.desktopSignalPort}`;
     refreshQr(s.localPort);
     els.serviceSwitch.classList.toggle('on', s.running);
     const options = s.addresses && s.addresses.length ? s.addresses : [s.url.replace(/^https?:\/\/|\:\d+$/g, '')];
@@ -255,6 +255,17 @@
     renderDevices();
   });
   window.MaoReceiver.on('stream', ({ active, stream }) => setStreamActive(active, stream));
+
+  // 接收 / 发送模式切换
+  document.querySelector('.mode-nav').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mode]');
+    if (!btn) return;
+    const casting = btn.dataset.mode === 'cast';
+    document.querySelectorAll('.mode-nav button').forEach((b) => b.classList.toggle('active', b === btn));
+    $('receiverMode').hidden = casting;
+    $('castMode').hidden = !casting;
+    if (casting && document.fullscreenElement) exitFullscreen();
+  });
 
   // 操作
   els.copyUrl.addEventListener('click', () => copy(els.lanUrl.textContent, els.copyUrl));

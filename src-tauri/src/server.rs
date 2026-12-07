@@ -104,7 +104,9 @@ pub struct RunningServer {
     local_handle: axum_server::Handle<SocketAddr>,
     lan_handle: axum_server::Handle<SocketAddr>,
     upnp_handle: axum_server::Handle<SocketAddr>,
+    desktop_signal_handle: axum_server::Handle<SocketAddr>,
     ssdp_abort: Option<tokio::task::AbortHandle>,
+    discovery_abort: Option<tokio::task::AbortHandle>,
     state: ServerState,
 }
 
@@ -113,7 +115,9 @@ impl RunningServer {
         self.local_handle.shutdown();
         self.lan_handle.shutdown();
         self.upnp_handle.shutdown();
+        self.desktop_signal_handle.shutdown();
         if let Some(abort) = &self.ssdp_abort { abort.abort(); }
+        if let Some(abort) = &self.discovery_abort { abort.abort(); }
     }
 
     pub fn set_lan_url(&self, url: String) {
@@ -189,10 +193,36 @@ pub async fn start(config: ServerConfig, upnp_state: UpnpState) -> Result<Runnin
             eprintln!("[maoshare] DLNA 服务异常: {e}");
         }
     });
-    let ssdp_abort = match upnp::start_ssdp(upnp_state, selected_ip, dlna_port).await {
+    // 4) 桌面发送端明文信令：避免 Tauri WebView 不信任目标电脑的自签名 WSS 证书
+    let desktop_signal_port = config.lan_port + 2;
+    let desktop_signal_addr: SocketAddr = (Ipv4Addr::UNSPECIFIED, desktop_signal_port).into();
+    let desktop_signal_handle: axum_server::Handle<SocketAddr> = axum_server::Handle::new();
+    let desktop_spawn_handle = desktop_signal_handle.clone();
+    let desktop_signal_app = Router::new()
+        .route("/signal", get(ws_handler))
+        .with_state(state.clone());
+    tokio::spawn(async move {
+        if let Err(e) = axum_server::bind(desktop_signal_addr)
+            .handle(desktop_spawn_handle)
+            .serve(desktop_signal_app.into_make_service())
+            .await
+        {
+            eprintln!("[maoshare] 桌面发送信令异常: {e}");
+        }
+    });
+    let ssdp_abort = match upnp::start_ssdp(upnp_state, selected_ip.clone(), dlna_port).await {
         Ok(handle) => Some(handle),
         Err(e) => {
             eprintln!("[maoshare] SSDP 启动失败: {e}");
+            None
+        }
+    };
+
+    let hostname = std::env::var("HOSTNAME").unwrap_or_else(|_| "MaoShare 电脑".to_string());
+    let discovery_abort = match crate::discover::start(hostname, selected_ip).await {
+        Ok(handle) => Some(handle),
+        Err(e) => {
+            eprintln!("[maoshare] 设备发现启动失败: {e}");
             None
         }
     };
@@ -201,7 +231,9 @@ pub async fn start(config: ServerConfig, upnp_state: UpnpState) -> Result<Runnin
         local_handle,
         lan_handle,
         upnp_handle,
+        desktop_signal_handle,
         ssdp_abort,
+        discovery_abort,
         state: state.clone(),
     })
 }
