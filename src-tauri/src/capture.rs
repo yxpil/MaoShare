@@ -10,10 +10,10 @@ pub fn capture_primary_jpeg() -> Result<String, String> {
     let monitors = Monitor::all().map_err(|e| format!("无法读取显示器列表: {e}"))?;
     let monitor = monitors
         .into_iter()
-        .find(|m| m.is_primary().unwrap_or(false))
+        .find(|m| m.is_primary())
         .or_else(|| Monitor::all().ok().and_then(|m| m.into_iter().next()))
         .ok_or_else(|| "没有可采集的显示器".to_string())?;
-    let name = monitor.name().unwrap_or_else(|_| "未知显示器".to_string());
+    let name = monitor.name();
     let rgba = monitor
         .capture_image()
         .map_err(|e| format!("屏幕采集失败（{name}），请检查系统屏幕录制权限: {e}"))?;
